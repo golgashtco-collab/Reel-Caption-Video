@@ -57,10 +57,22 @@ jobs:
       - name: Thumbnails for a quick look
         run: |
           mkdir -p thumbs
-          for f in videos/*.mp4 videos-en/*.mp4; do
+          for f in videos/*.mp4; do
             [ -e "$f" ] || continue
-            ffmpeg -y -hide_banner -loglevel error -ss 4 -i "$f" -frames:v 1 "thumbs/$(basename "${f%.mp4}").png"
+            ffmpeg -y -hide_banner -loglevel error -ss 4 -i "$f" -frames:v 1 "thumbs/$(basename "${f%.mp4}")-fa.png"
           done
+          for f in videos-en/*.mp4; do
+            [ -e "$f" ] || continue
+            ffmpeg -y -hide_banner -loglevel error -ss 4 -i "$f" -frames:v 1 "thumbs/$(basename "${f%.mp4}")-en.png"
+          done
+
+      - name: Collect release files
+        run: |
+          mkdir -p dist
+          for f in videos/*.mp4; do cp "$f" "dist/$(basename "${f%.mp4}")-fa.mp4"; done
+          for f in videos-en/*.mp4; do cp "$f" "dist/$(basename "${f%.mp4}")-en.mp4"; done
+          for f in out-en/*.md; do cp "$f" "dist/$(basename "${f%.md}")-en.md"; done
+          cp thumbs/*.png dist/ 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -87,8 +99,7 @@ jobs:
           name: Videos run ${{ github.run_number }}
           body: Caption videos rendered from reels.txt by ffmpeg + faster-whisper.
           files: |
-            videos/*.mp4
-            videos-en/*.mp4
-            thumbs/*.png
+            dist/*.mp4
+            dist/*.png
+            dist/*.md
             out/*.json
-            out-en/*.md
