@@ -49,6 +49,13 @@ jobs:
       - name: Render videos
         run: python scripts/render.py
 
+      - name: Thumbnails for a quick look
+        run: |
+          mkdir -p thumbs
+          for f in videos/*.mp4; do
+            ffmpeg -y -hide_banner -loglevel error -ss 4 -i "$f" -frames:v 1 "thumbs/$(basename "${f%.mp4}").png"
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -73,4 +80,6 @@ jobs:
           tag_name: videos-${{ github.run_number }}
           name: Videos run ${{ github.run_number }}
           body: Caption videos rendered from reels.txt by ffmpeg + faster-whisper.
-          files: videos/*.mp4
+          files: |
+            videos/*.mp4
+            thumbs/*.png
