@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Translate the Persian transcripts to English, offline, with MarianMT.
+"""Translate the Persian transcripts to English, offline, with a MarianMT model.
 
-Model: Helsinki-NLP/opus-mt-fa-en (Hugging Face, free, runs on CPU).
+Model: PontifexMaximus/opus-mt-iir-en-finetuned-fa-to-en (Hugging Face, Apache-2.0,
+runs on CPU). Free, no API key.
 Input:  out/<shortcode>.json  (written by transcribe.py)
 Output: out-en/<shortcode>.{json,md,ass} with the same segment timings.
 """
@@ -14,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
 DEST = ROOT / "out-en"
-MODEL = "Helsinki-NLP/opus-mt-fa-en"
+MODEL = "PontifexMaximus/opus-mt-iir-en-finetuned-fa-to-en"
 
 
 def main() -> int:
