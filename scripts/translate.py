@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+import torch
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
 DEST = ROOT / "out-en"
@@ -27,9 +29,18 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / "scripts"))
     from transcribe import write_ass  # noqa: PLC0415 - reuse the ASS writer
 
-    from transformers import pipeline  # noqa: PLC0415 - heavy import, only when needed
+    from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-    translator = pipeline("translation", model=MODEL, device=-1)
+    tokenizer = AutoTokenizer.from_pretrained(MODEL)
+    model = AutoModelForSeq2SeqLM.from_pretrained(MODEL)
+    model.eval()
+
+    def translate(texts: list[str]) -> list[str]:
+        batch = tokenizer(texts, return_tensors="pt", padding=True, truncation=True, max_length=512)
+        with torch.no_grad():
+            generated = model.generate(**batch, max_new_tokens=256, num_beams=4)
+        return [t.strip() for t in tokenizer.batch_decode(generated, skip_special_tokens=True)]
+
     DEST.mkdir(exist_ok=True)
 
     for path in transcripts:
@@ -38,16 +49,13 @@ def main() -> int:
         if not segments:
             continue
 
-        texts = [s["text"] for s in segments]
-        results = translator(texts, batch_size=8, max_length=512)
+        lines = translate([s["text"] for s in segments])
         translated = [
-            {"start": seg["start"], "end": seg["end"], "text": res["translation_text"].strip()}
-            for seg, res in zip(segments, results)
+            {"start": seg["start"], "end": seg["end"], "text": text}
+            for seg, text in zip(segments, lines)
         ]
 
-        title = ""
-        if record.get("title"):
-            title = translator(record["title"], max_length=128)[0]["translation_text"].strip()
+        title = translate([record["title"]])[0] if record.get("title") else ""
 
         new = {**record, "title": title, "language": "en", "segments": translated}
         code = record["shortcode"]
