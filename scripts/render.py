@@ -27,7 +27,7 @@ def render(record: dict, ass: Path, target: Path, source: Path) -> Path:
         "vignette=PI/6",
         ass_filter,
         # thin accent line under the title block
-        f"drawbox=x=70:y=240:w=240:h=4:color={ACCENT}@0.9:t=fill",
+        f"drawbox=x=70:y=330:w=240:h=4:color={ACCENT}@0.9:t=fill",
     ])
 
     cmd = [

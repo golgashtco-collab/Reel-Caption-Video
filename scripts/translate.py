@@ -17,6 +17,7 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
 DEST = ROOT / "out-en"
+EN_DIR = ROOT / "en"
 MODEL = "PontifexMaximus/opus-mt-iir-en-finetuned-fa-to-en"
 
 
@@ -43,19 +44,40 @@ def main() -> int:
 
     DEST.mkdir(exist_ok=True)
 
+    handled = 0
+
     for path in transcripts:
         record = json.loads(path.read_text(encoding="utf-8"))
         segments = record["segments"]
         if not segments:
             continue
 
-        lines = translate([s["text"] for s in segments])
+        code = record["shortcode"]
+        script = EN_DIR / f"{code}.txt"
+
+        if script.exists():
+            # A hand-written translation wins: optional "TITLE: ..." header, then one
+            # English line per segment, in the same order as the Persian segments.
+            raw = [line.strip() for line in script.read_text(encoding="utf-8").splitlines() if line.strip()]
+            title = raw.pop(0)[len("TITLE:"):].strip() if raw and raw[0].upper().startswith("TITLE:") else ""
+            if len(raw) != len(segments):
+                print(
+                    f"{script.name}: {len(raw)} lines for {len(segments)} segments — falling back to the model",
+                    file=sys.stderr,
+                )
+                raw = []
+            lines = raw
+        else:
+            lines = []
+
+        if not lines:
+            lines = translate([s["text"] for s in segments])
+            title = translate([record["title"]])[0] if record.get("title") else ""
+
         translated = [
             {"start": seg["start"], "end": seg["end"], "text": text}
             for seg, text in zip(segments, lines)
         ]
-
-        title = translate([record["title"]])[0] if record.get("title") else ""
 
         new = {**record, "title": title, "language": "en", "segments": translated}
         code = record["shortcode"]

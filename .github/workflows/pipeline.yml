@@ -89,4 +89,5 @@ jobs:
             videos/*.mp4
             videos-en/*.mp4
             thumbs/*.png
+            out/*.json
             out-en/*.md
