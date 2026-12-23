@@ -12,6 +12,8 @@ jobs:
   transcribe-and-render:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      IG_COOKIES: ${{ secrets.IG_COOKIES }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,8 +38,8 @@ jobs:
           pip install -r requirements.txt
 
       - name: Instagram cookies (optional)
-        if: ${{ secrets.IG_COOKIES != '' }}
-        run: printf '%s\n' "${{ secrets.IG_COOKIES }}" > cookies.txt
+        if: env.IG_COOKIES != ''
+        run: printf '%s\n' "$IG_COOKIES" > cookies.txt
 
       - name: Transcribe
         run: python scripts/transcribe.py
