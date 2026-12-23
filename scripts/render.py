@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Render one 1080x1920 caption video per transcript with ffmpeg.
 
-Input:  out/<shortcode>.{json,ass}
-Output: videos/<shortcode>.mp4
-Persian text is burned in by libass (harfbuzz shaping), so it stays right-to-left.
+Input:  out/<shortcode>.{json,ass}     -> videos/<shortcode>.mp4    (Persian)
+        out-en/<shortcode>.{json,ass}  -> videos-en/<shortcode>.mp4 (English)
+Text is burned in by libass (harfbuzz shaping), so Persian stays right-to-left.
 """
 from __future__ import annotations
 
@@ -14,15 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
-VIDEOS = ROOT / "videos"
 FONTS = ROOT / "fonts"
 BG = "0x0B0F14"
 ACCENT = "0x2DD4BF"
 
 
-def render(record: dict, ass: Path) -> Path:
+def render(record: dict, ass: Path, target: Path, source: Path) -> Path:
     duration = max(2.0, float(record["duration"]) + 0.6)
-    target = VIDEOS / f"{record['shortcode']}.mp4"
 
     ass_filter = f"ass={ass.name}:fontsdir={FONTS}" if FONTS.exists() else f"ass={ass.name}"
     vf = ",".join([
@@ -43,35 +41,49 @@ def render(record: dict, ass: Path) -> Path:
         "-c:a", "aac", "-b:a", "96k", "-shortest",
         str(target),
     ]
-    res = subprocess.run(cmd, cwd=OUT, capture_output=True, text=True)
+    res = subprocess.run(cmd, cwd=source, capture_output=True, text=True)
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip()[:800])
     return target
 
 
+TARGETS = [
+    (OUT, ROOT / "videos"),
+    (ROOT / "out-en", ROOT / "videos-en"),
+]
+
+
 def main() -> int:
-    VIDEOS.mkdir(exist_ok=True)
-    transcripts = sorted(OUT.glob("*.json"))
-    if not transcripts:
-        print("nothing in out/ — run scripts/transcribe.py first", file=sys.stderr)
+    failures = 0
+    total = 0
+
+    for source, destination in TARGETS:
+        transcripts = sorted(source.glob("*.json"))
+        if not transcripts:
+            continue
+        destination.mkdir(exist_ok=True)
+
+        for path in transcripts:
+            total += 1
+            record = json.loads(path.read_text(encoding="utf-8"))
+            ass = path.with_suffix(".ass")
+            if not ass.exists():
+                print(f"skip {path.stem}: no .ass", file=sys.stderr)
+                failures += 1
+                continue
+            target = destination / f"{record['shortcode']}.mp4"
+            try:
+                render(record, ass, target, source)
+                print(f"rendered {target.relative_to(ROOT)}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"render failed for {path.stem}: {exc}", file=sys.stderr)
+                failures += 1
+
+    if not total:
+        print("nothing to render — run scripts/transcribe.py first", file=sys.stderr)
         return 1
 
-    failures = 0
-    for path in transcripts:
-        record = json.loads(path.read_text(encoding="utf-8"))
-        ass = path.with_suffix(".ass")
-        if not ass.exists():
-            print(f"skip {path.stem}: no .ass", file=sys.stderr)
-            failures += 1
-            continue
-        try:
-            target = render(record, ass)
-            print(f"rendered {target.relative_to(ROOT)}")
-        except Exception as exc:  # noqa: BLE001
-            print(f"render failed for {path.stem}: {exc}", file=sys.stderr)
-            failures += 1
-
-    return 1 if failures and failures == len(transcripts) else 0
+    return 1 if failures and failures == total else 0
 
 
 if __name__ == "__main__":

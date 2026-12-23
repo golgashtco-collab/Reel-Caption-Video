@@ -37,6 +37,7 @@ jobs:
       - name: Python deps
         run: |
           python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
 
       - name: Instagram cookies (optional)
@@ -46,13 +47,17 @@ jobs:
       - name: Transcribe
         run: python scripts/transcribe.py
 
+      - name: Translate to English
+        run: python scripts/translate.py
+
       - name: Render videos
         run: python scripts/render.py
 
       - name: Thumbnails for a quick look
         run: |
           mkdir -p thumbs
-          for f in videos/*.mp4; do
+          for f in videos/*.mp4 videos-en/*.mp4; do
+            [ -e "$f" ] || continue
             ffmpeg -y -hide_banner -loglevel error -ss 4 -i "$f" -frames:v 1 "thumbs/$(basename "${f%.mp4}").png"
           done
 
@@ -82,4 +87,5 @@ jobs:
           body: Caption videos rendered from reels.txt by ffmpeg + faster-whisper.
           files: |
             videos/*.mp4
+            videos-en/*.mp4
             thumbs/*.png
