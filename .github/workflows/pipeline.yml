@@ -12,6 +12,8 @@ jobs:
   transcribe-and-render:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     env:
       IG_COOKIES: ${{ secrets.IG_COOKIES }}
     steps:
@@ -63,3 +65,12 @@ jobs:
             out/*.md
             out/*.ass
           if-no-files-found: warn
+
+      - name: Publish videos as a release
+        if: hashFiles('videos/*.mp4') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: videos-${{ github.run_number }}
+          name: Videos run ${{ github.run_number }}
+          body: Caption videos rendered from reels.txt by ffmpeg + faster-whisper.
+          files: videos/*.mp4
