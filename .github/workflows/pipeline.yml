@@ -1,0 +1,63 @@
+name: pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "reels.txt"
+      - "scripts/**"
+      - ".github/workflows/pipeline.yml"
+
+jobs:
+  transcribe-and-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: System deps (ffmpeg + Persian fonts)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+          fc-cache -f
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small-${{ runner.os }}
+
+      - name: Python deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Instagram cookies (optional)
+        if: ${{ secrets.IG_COOKIES != '' }}
+        run: printf '%s\n' "${{ secrets.IG_COOKIES }}" > cookies.txt
+
+      - name: Transcribe
+        run: python scripts/transcribe.py
+
+      - name: Render videos
+        run: python scripts/render.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: videos
+          path: videos/*.mp4
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transcripts
+          path: |
+            out/*.json
+            out/*.md
+            out/*.ass
+          if-no-files-found: warn
