@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "reels.txt"
+      - "en/**"
       - "scripts/**"
       - ".github/workflows/pipeline.yml"
 
