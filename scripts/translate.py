@@ -21,6 +21,20 @@ EN_DIR = ROOT / "en"
 MODEL = "PontifexMaximus/opus-mt-iir-en-finetuned-fa-to-en"
 
 
+def spread(lines: list[str], duration: float, speech_end: float) -> list[dict]:
+    """Lay lines out over the video by length, keeping each one inside the timeline."""
+    weights = [len(line) + 12 for line in lines]
+    total = sum(weights)
+    span = max(duration, speech_end)
+    out = []
+    clock = 0.0
+    for line, weight in zip(lines, weights):
+        share = span * weight / total
+        out.append({"start": round(clock, 2), "end": round(clock + share, 2), "text": line})
+        clock += share
+    return out
+
+
 def main() -> int:
     transcripts = sorted(OUT.glob("*.json"))
     if not transcripts:
@@ -44,8 +58,6 @@ def main() -> int:
 
     DEST.mkdir(exist_ok=True)
 
-    handled = 0
-
     for path in transcripts:
         record = json.loads(path.read_text(encoding="utf-8"))
         segments = record["segments"]
@@ -56,31 +68,26 @@ def main() -> int:
         script = EN_DIR / f"{code}.txt"
 
         if script.exists():
-            # A hand-written translation wins: optional "TITLE: ..." header, then one
-            # English line per segment, in the same order as the Persian segments.
+            # A hand-written translation wins: optional "TITLE: ..." header, then the
+            # English lines in order. Segment counts move a little between runs (VAD),
+            # so the lines are laid out over the same timeline by their length.
             raw = [line.strip() for line in script.read_text(encoding="utf-8").splitlines() if line.strip()]
             title = raw.pop(0)[len("TITLE:"):].strip() if raw and raw[0].upper().startswith("TITLE:") else ""
-            if len(raw) != len(segments):
-                print(
-                    f"{script.name}: {len(raw)} lines for {len(segments)} segments — falling back to the model",
-                    file=sys.stderr,
-                )
-                raw = []
             lines = raw
         else:
             lines = []
 
-        if not lines:
+        if lines:
+            translated = spread(lines, record["duration"], segments[-1]["end"])
+        else:
             lines = translate([s["text"] for s in segments])
             title = translate([record["title"]])[0] if record.get("title") else ""
-
-        translated = [
-            {"start": seg["start"], "end": seg["end"], "text": text}
-            for seg, text in zip(segments, lines)
-        ]
+            translated = [
+                {"start": seg["start"], "end": seg["end"], "text": text}
+                for seg, text in zip(segments, lines)
+            ]
 
         new = {**record, "title": title, "language": "en", "segments": translated}
-        code = record["shortcode"]
         (DEST / f"{code}.json").write_text(json.dumps(new, ensure_ascii=False, indent=2), encoding="utf-8")
         body = "\n\n".join(s["text"] for s in translated)
         (DEST / f"{code}.md").write_text(f"# {code} (English)\n\n{record['url']}\n\n{body}\n", encoding="utf-8")
